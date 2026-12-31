@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>TTF</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; background: #000; color: #f1f5f9; min-height: 100dvh; overscroll-behavior: none; }
+    body { display: flex; flex-direction: column; align-items: center; }
+
+    /* Capa preta com TTF em branco */
+    .cover {
+      position: fixed; inset: 0; background: #000; color: #fff;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      z-index: 100; cursor: pointer; user-select: none; gap: 12px;
+      transition: opacity 0.35s ease;
+    }
+    .cover.hidden { opacity: 0; pointer-events: none; }
+    .cover-title { font-size: 64px; font-weight: 900; letter-spacing: 10px; color: #fff; }
+    .cover-sub { font-size: 13px; color: #94a3b8; letter-spacing: 2px; }
+
+    .app { width: 100%; max-width: 820px; display: none; flex-direction: column; background: #0f131a; min-height: 100dvh; padding-bottom: env(safe-area-inset-bottom); }
+    .app.ready { display: flex; }
+
+    .hud { padding: calc(10px + env(safe-area-inset-top)) 12px 10px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; background: #181e29; border-bottom: 1px solid #2b3548; font-size: 12px; align-items: center; }
+    .bar { width: 72px; height: 9px; background: #334155; border-radius: 999px; overflow: hidden; display: inline-block; vertical-align: middle; }
+    .fill-hp { height: 100%; background: #22c55e; width: 100%; }
+    .fill-fuel { height: 100%; background: #f59e0b; width: 100%; }
+
+    canvas { width: 100%; height: 290px; background: #1e293b; display: block; touch-action: none; }
+
+    .panel { background: #141923; padding: 10px 12px; display: grid; gap: 8px; border-bottom: 1px solid #232c3d; }
+    .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .label { min-width: 96px; font-size: 12px; color: #94a3b8; }
+    button { background: #2563eb; color: #fff; border: 0; border-radius: 6px; padding: 7px 10px; font-size: 12px; cursor: pointer; touch-action: manipulation; user-select: none; }
+    button.sec { background: #334155; }
+    button.warn { background: #b45309; }
+    button.danger { background: #dc2626; }
+    button.ok { background: #15803d; }
+    button.active { outline: 2px solid #38bdf8; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .tag { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: #1e293b; color: #cbd5e1; }
+    .tag.ok { background: #14532d; color: #bbf7d0; }
+    .tag.hot { background: #7f1d1d; color: #fecaca; }
+    .msg { font-size: 12px; color: #fde047; min-height: 16px; }
+
+    .drawer { display: none; background: #111622; padding: 10px 12px; border-bottom: 1px solid #334155; gap: 8px; }
+    .drawer.open { display: grid; }
+    .slot-card { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; background: #182030; padding: 8px 10px; border-radius: 8px; font-size: 12px; }
+
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px calc(18px + env(safe-area-inset-bottom)); background: #0f131a; }
+    .controls button { flex: 1 1 100px; padding: 14px; font-size: 13px; touch-action: none; }
+    input[type="range"] { width: 120px; accent-color: #38bdf8; }
+
+    /* Balão de fala clicável em qualquer lugar */
+    .bubble-overlay { position: fixed; inset: 0; background: rgba(2,6,23,0.45); display: none; align-items: flex-end; justify-content: center; padding: 18px; z-index: 60; cursor: pointer; user-select: none; }
+    .bubble-overlay.open { display: flex; }
+    .bubble-card { width: 100%; max-width: 680px; background: #182030; border: 2px solid #38bdf8; border-radius: 14px; padding: 14px 16px; }
+    .bubble-who { font-size: 12px; font-weight: 700; color: #38bdf8; margin-bottom: 4px; }
+    .bubble-text { font-size: 15px; line-height: 1.45; }
+    .bubble-hint { font-size: 11px; color: #94a3b8; margin-top: 8px; text-align: right; }
+
+    /* Cutscenes (duplo toque em qualquer lugar pula, inclusive a inicial) */
+    .cutscene-overlay { position: fixed; inset: 0; background: #000; display: none; flex-direction: column; justify-content: space-between; padding: 20px; z-index: 80; cursor: pointer; user-select: none; }
+    .cutscene-overlay.open { display: flex; }
+    .cs-stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 10px; }
+    .cs-badge { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: #1e293b; color: #38bdf8; }
+    .cs-box { width: 100%; max-width: 720px; margin: 0 auto; background: #111827; border: 2px solid #38bdf8; border-radius: 14px; padding: 16px; }
+    .cs-who { font-size: 13px; font-weight: 700; color: #38bdf8; margin-bottom: 6px; }
+    .cs-text { font-size: 16px; line-height: 1.45; }
+    .cs-hint { font-size: 11px; color: #94a3b8; margin-top: 10px; text-align: right; }
+  </style>
+</head>
+<body>
+  <!-- CAPA -->
+  <div id="cover" class="cover" onclick="enterFromCover()">
+    <div class="cover-title">TTF</div>
+    <div class="cover-sub">TOQUE PARA ENTRAR</div>
+  </div>
+
+  <!-- APP -->
+  <div id="app" class="app">
+    <div class="hud">
+      <div>
+        <strong>TTF</strong> [Save <span id="slotLabel">1</span>] |
+        <span id="lblCap">Cap.</span> <span id="capLabel">1</span> (<span id="routeLabel">Trilha Normal</span>) |
+        HP <span class="bar"><span id="hpFill" class="fill-hp"></span></span> <span id="hpText">100</span> |
+        <span id="lblFuel">Comb.</span> <span class="bar"><span id="fuelFill" class="fill-fuel"></span></span> <span id="fuelText">100%</span> |
+        R$ <strong><span id="money">1000</span></strong> |
+        <span id="ammoHud">Pistola: 36</span>
+      </div>
+      <div class="row">
+        <span id="starsTag" class="tag">★ 0</span>
+        <span id="imperialTag" class="tag">Imperial: Cap. 5</span>
+        <span id="onlineTag" class="tag">Online: Pós-Cap. 8</span>
+        <button class="sec" onclick="toggleDrawer('saveDrawer')">Saves (5)</button>
+        <button class="sec" onclick="toggleDrawer('settingsDrawer')">Config.</button>
+      </div>
+    </div>
+
+    <!-- 5 SAVES -->
+    <div id="saveDrawer" class="drawer">
+      <div class="row" style="justify-content:space-between;">
+        <strong>Slots de Save (não apagam outros saves)</strong>
+        <button class="sec" onclick="toggleDrawer('saveDrawer')">Fechar</button>
+      </div>
+      <div id="saveSlotsList" style="display:grid;gap:6px;"></div>
+    </div>
+
+    <!-- CONFIGURAÇÕES -->
+    <div id="settingsDrawer" class="drawer">
+      <div class="row">
+        <span class="label">Idioma:</span>
+        <button id="langPt" class="active" onclick="setLang('pt')">Português</button>
+        <button id="langEn" class="sec" onclick="setLang('en')">English</button>
+        <button id="btnVib" class="sec" onclick="toggleVib()">Vibração: ON</button>
+      </div>
+      <div class="row">
+        <span class="label">Efeitos (SFX):</span>
+        <input id="sfxRange" type="range" min="0" max="100" value="80" oninput="setAudio('sfx',this.value)" />
+        <span id="sfxVal">80%</span>
+        <span class="label">Fala NPC:</span>
+        <input id="voiceRange" type="range" min="0" max="100" value="80" oninput="setAudio('voice',this.value)" />
+        <span id="voiceVal">80%</span>
+        <span class="label">Música:</span>
+        <input id="musicRange" type="range" min="0" max="100" value="40" oninput="setAudio('music',this.value)" />
+        <span id="musicVal">40%</span>
+      </div>
+    </div>
+
+    <canvas id="game" width="820" height="290"></canvas>
+
+    <div class="panel">
+      <div id="msg" class="msg">Pronto.</div>
+
+      <div class="row">
+        <span class="label">Modos / Jobs:</span>
+        <button id="modeNormal" class="active" onclick="setMode('normal')">Normal</button>
+        <button id="modeCrime" class="sec" onclick="setMode('crime')">Modo Crime</button>
+        <button id="btnOnline" class="sec" onclick="openOnline()">Modo Online</button>
+        <button class="warn" onclick="robStore()">Roubar Lojinha</button>
+        <button class="sec" onclick="startJob('uber')">Uber (+R$220)</button>
+        <button class="sec" onclick="startJob('ifood')">iFood (+R$180)</button>
+        <button class="sec" onclick="refuel()">Posto (R$120)</button>
+        <button class="sec" onclick="buyMedkit()">Kit (R$250)</button>
+      </div>
+
+      <div class="row">
+        <span class="label">Gun Station:</span>
+        <button id="w_pistol" class="active" onclick="equipOrBuyWeapon('pistol',0)">Pistola</button>
+        <button id="w_smg" class="sec" onclick="equipOrBuyWeapon('smg',650)">SMG (R$650)</button>
+        <button id="w_shotgun" class="sec" onclick="equipOrBuyWeapon('shotgun',850)">Escopeta (R$850)</button>
+        <button id="w_rifle" class="sec" onclick="equipOrBuyWeapon('rifle',980)">Rifle (R$980)</button>
+        <button class="sec" onclick="buyAmmoCurrent()">+Munição Atual</button>
+      </div>
+
+      <div class="row">
+        <span class="label">Missões / Lojas:</span>
+        <button class="sec" onclick="runMission(0)">Missão 1 (Cutscene)</button>
+        <button class="sec" onclick="runMission(1)">Missão 2 (Direta)</button>
+        <button class="sec" onclick="talkNpc()">Falar NPC</button>
+        <button class="sec" onclick="advanceChapter()">Concluir Cap.</button>
+        <button onclick="completeSideQuest()">Missão Sec. (Simples)</button>
+        <button id="btnSimple" onclick="selectShop('simple')">Oficina Simples</button>
+        <button id="btnFull" onclick="selectShop('full')">AutoPark (Cap.6)</button>
+      </div>
+
+      <div class="row">
+        <span class="label">Veículos / Dest.:</span>
+        <button id="btnCar" class="active" onclick="setVehicleType('car')">Carro</button>
+        <button id="btnMoto" class="sec" onclick="setVehicleType('moto')">Moto</button>
+        <button id="btnHeli" class="sec" onclick="setVehicleType('heli')">Helicóptero</button>
+        <button class="danger" onclick="destroyCurrentVehicle()">Explodir Atual</button>
+        <button class="danger" onclick="destroyAirportPlane()">Explodir Avião (Enfeite)</button>
+        <button class="sec" onclick="setColor('#e11d48')" style="background:#e11d48">Vermelho</button>
+        <button class="sec" onclick="setColor('#0284c7')" style="background:#0284c7">Azul</button>
+        <button id="btnSilver" class="sec" onclick="setColor('#e2e8f0')" style="background:#475569">Prata (Cap.6)</button>
+        <button id="btnEngine" class="sec" onclick="upgradeEngine()">Motor (R$900)</button>
+      </div>
+
+      <div class="row">
+        <span class="label">Roupas & Casas:</span>
+        <button class="sec" onclick="toggleDrawer('shopDrawer')">Loja de Roupas</button>
+        <button class="sec" onclick="toggleDrawer('houseDrawer')">Casas / Armário</button>
+        <button class="ok" onclick="saveAtHome()">Salvar em Casa</button>
+      </div>
+    </div>
+
+    <div id="shopDrawer" class="drawer">
+      <div class="row" style="justify-content:space-between;">
+        <strong>Loja de Roupas (compra aqui; troca em casa)</strong>
+        <button class="sec" onclick="toggleDrawer('shopDrawer')">Fechar</button>
+      </div>
+      <div id="clothList" class="row"></div>
+    </div>
+
+    <div id="houseDrawer" class="drawer">
+      <div class="row" style="justify-content:space-between;">
+        <strong id="houseStatusTitle">Casas & Armário/Closet</strong>
+        <button class="sec" onclick="toggleDrawer('houseDrawer')">Fechar</button>
+      </div>
+      <div id="houseList" class="row"></div>
+      <div id="wardrobeList" class="row"></div>
+    </div>
+
+    <div class="controls">
+      <button data-ctrl="left">◀ Esq</button>
+      <button data-ctrl="right">Dir ▶</button>
+      <button data-ctrl="gas">Acelerar</button>
+      <button data-ctrl="brake">Frear</button>
+      <button data-ctrl="up">Heli ↑</button>
+      <button data-ctrl="down">Heli ↓</button>
+      <button class="danger" data-ctrl="shoot">Atirar</button>
+    </div>
+  </div>
+
+  <!-- BALÃO DE FALA -->
+  <div id="bubbleOverlay" class="bubble-overlay" onclick="advanceBubble()">
+    <div class="bubble-card">
+      <div id="bubbleWho" class="bubble-who">NPC</div>
+      <div id="bubbleText" class="bubble-text"></div>
+      <div id="bubbleHint" class="bubble-hint">Toque em qualquer lugar para avançar</div>
+    </div>
+  </div>
+
+  <!-- CUTSCENE (DUPLO TOQUE PULA, INCLUSIVE A INICIAL) -->
+  <div id="cutsceneOverlay" class="cutscene-overlay" onpointerdown="handleCutsceneTap()">
+    <div class="cs-stage">
+      <span class="cs-badge">DFT · BOPE</span>
+      <h2 id="csTitle" style="margin:0;">Cutscene</h2>
+    </div>
+    <div class="cs-box">
+      <div id="csWho" class="cs-who"></div>
+      <div id="csText" class="cs-text"></div>
+      <div id="csHint" class="cs-hint">Toque para avançar · Toque duplo em qualquer lugar para pular</div>
+    </div>
+  </div>
+
+  <script>
+    const SAVE_SLOTS_KEY = 'ttf_public_slots_v1';
+    let activeSlotId = 1;
+    const memoryStorage = {};
+    let storageFallbackWarning = false;
+
+    function readStorage(key) {
+      try { return window.localStorage.getItem(key); }
+      catch (_) { storageFallbackWarning = true; return memoryStorage[key] || null; }
+    }
+    function writeStorage(key, value) {
+      try { window.localStorage.setItem(key, value); }
+      catch (_) { storageFallbackWarning = true; memoryStorage[key] = value; }
+    }
+
+    const WEAPONS = {
+      pistol:  { label: 'Pistola', dmg: 22, cd: 250, speed: 11, pellets: 1, color: '#fde047', ammoPack: 18, ammoCost: 120 },
+      smg:     { label: 'SMG', dmg: 14, cd: 120, speed: 12, pellets: 1, color: '#38bdf8', ammoPack: 30, ammoCost: 220 },
+      shotgun: { label: 'Escopeta', dmg: 18, cd: 540, speed: 10, pellets: 4, color: '#fb923c', ammoPack: 8, ammoCost: 300 },
+      rifle:   { label: 'Rifle', dmg: 35, cd: 190, speed: 15, pellets: 1, color: '#f43f5e', ammoPack: 20, ammoCost: 380 }
+    };
+
+    const CLOTHING = [
+      { id: 'tee_basic', cat: 'tops', name: 'Camiseta', price: 120, color: '#e2e8f0' },
+      { id: 'shirt_formal', cat: 'tops', name: 'Camisa Social', price: 240, color: '#f8fafc' },
+      { id: 'hoodie', cat: 'tops', name: 'Moletom', price: 320, color: '#334155' },
+      { id: 'jacket', cat: 'tops', name: 'Jaqueta', price: 420, color: '#1e293b' },
+      { id: 'jeans', cat: 'bottoms', name: 'Calça Jeans', price: 200, color: '#1d4ed8' },
+      { id: 'pants_formal', cat: 'bottoms', name: 'Calça Social', price: 260, color: '#0f172a' },
+      { id: 'shorts_jeans', cat: 'bottoms', name: 'Bermuda Jeans', price: 160, color: '#2563eb' },
+      { id: 'shorts_formal', cat: 'bottoms', name: 'Bermuda Social', price: 190, color: '#475569' },
+      { id: 'sneakers', cat: 'shoes', name: 'Tênis', price: 180, color: '#f1f5f9' },
+      { id: 'dress_shoes', cat: 'shoes', name: 'Sapato Social', price: 250, color: '#18181b' },
+      { id: 'slides', cat: 'shoes', name: 'Chinelo', price: 70, color: '#38bdf8' }
+    ];
+
+    const HOUSES = [
+      { id: 'cais', name: 'Casa do Cais (Armário)', price: 1500, unlockCap: 1, storage: 'armário' },
+      { id: 'centro', name: 'Apto Centro (Armário)', price: 3500, unlockCap: 2, storage: 'armário' },
+      { id: 'imperial', name: 'Casa Imperial (Closet)', price: 8000, unlockCap: 5, storage: 'closet' }
+    ];
+
+    const MISSIONS = [
+      {
+        hasCutscene: true,
+        titlePt: 'Missão 1 — Rastro em TTF',
+        titleEn: 'Mission 1 — Trail in TTF',
+        linesPt: [
+          { who: 'Marcos', text: 'Aquele dia em DFT com o BOPE ainda pesa. Vamos checar o cais.' },
+          { who: 'Morador', text: 'Lembra: em missão ninguém larga dinheiro no chão.' }
+        ],
+        linesEn: [
+          { who: 'Marcos', text: 'That DFT day with BOPE still haunts me. Checking the pier.' },
+          { who: 'Citizen', text: 'Remember: mission NPCs never drop cash.' }
+        ]
+      },
+      {
+        hasCutscene: false,
+        titlePt: 'Missão 2 — Entrega Rápida',
+        titleEn: 'Mission 2 — Quick Drop',
+        linesPt: [],
+        linesEn: []
+      }
+    ];
+
+    function freshState() {
+      return {
+        lang: 'pt',
+        audio: { sfx: 80, voice: 80, music: 40, vib: true },
+        mode: 'normal',
+        chapter: 1,
+        storyDone: false,
+        banditRoute: false,
+        sideQuestDone: false,
+        activeShop: null,
+        hp: 100,
+        fuel: 100,
+        money: 1000,
+        kills: 0,
+        stars: 0,
+        ownedWeapons: ['pistol'],
+        weapon: 'pistol',
+        ammo: { pistol: 36, smg: 0, shotgun: 0, rifle: 0 },
+        ownedClothes: ['tee_basic', 'jeans', 'sneakers'],
+        outfit: { tops: 'tee_basic', bottoms: 'jeans', shoes: 'sneakers' },
+        ownedHouses: [],
+        currentHouseId: null,
+        vehicle: { type: 'car', color: '#e11d48', engineLv: 1, destroyed: false },
+        x: 110,
+        y: 188,
+        speed: 0,
+        lastShot: 0,
+        updatedAt: null
+      };
+    }
+
+    const state = freshState();
+    const input = { left:false, right:false, gas:false, brake:false, up:false, down:false };
+    const bullets = [];
+    const bodies = [];
+    const drops = [];
+    const explosions = [];
+    const airportPlane = { x: 640, y: 182, destroyed: false };
+    const npcs = [
+      { x: 460, hp: 50, dir: -1, isPolice: false, hostile: false, calledPolice: false, lastFire: 0, line: 'Ei, olha o trânsito!' },
+      { x: 610, hp: 60, dir: -1, isPolice: true, hostile: true, calledPolice: false, lastFire: 0, line: 'Parado, BOPE!' }
+    ];
+
+    let audioCtx = null;
+    function unlockAudio() {
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+      } catch (_) {}
+    }
+
+    function playSfx(freq = 440, dur = 0.08, volScale = 0.12, channel = 'sfx') {
+      const level = state.audio[channel] ?? 0;
+      if (level <= 0) return;
+      try {
+        unlockAudio();
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.frequency.value = freq;
+        g.gain.value = (level / 100) * volScale;
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(); o.stop(audioCtx.currentTime + dur);
+      } catch (_) {}
+    }
+
+    function speak(text) {
+      if (state.audio.voice <= 0) return;
+      try {
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(text);
+          u.lang = state.lang === 'en' ? 'en-US' : 'pt-BR';
+          u.volume = Math.min(1, state.audio.voice / 100);
+          u.onend = null;
+          window.speechSynthesis.speak(u);
+          return;
+        }
+      } catch (_) {}
+      playSfx(520, 0.05, 0.06, 'voice');
+    }
+
+    function setMsg(t) {
+      const suffix = storageFallbackWarning ? ' (Aviso: armazenamento local bloqueado no WebView)' : '';
+      document.getElementById('msg').textContent = t + suffix;
+    }
+
+    function toggleDrawer(id) {
+      const el = document.getElementById(id);
+      el.classList.toggle('open');
+      if (id === 'saveDrawer') renderSaveSlots();
+      if (id === 'shopDrawer') renderShop();
+      if (id === 'houseDrawer') renderHouses();
+    }
+
+    function getSlots() {
+      let raw = {};
+      try { raw = JSON.parse(readStorage(SAVE_SLOTS_KEY) || '{}'); } catch (_) { raw = {}; }
+      const out = {};
+      for (let i = 1; i <= 5; i++) out[i] = raw[i] || null;
+      return out;
+    }
+
+    function saveSlot(slotId = activeSlotId, { atHome = false } = {}) {
+      const slots = getSlots();
+      const { lastShot, ...persist } = state;
+      persist.updatedAt = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit
